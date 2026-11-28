@@ -120,10 +120,24 @@ function run(a, p = {}) {
         if (d.error == 'bad key') { KEY = ''; ls('key', null); setup.style.display = 'flex'; }
         toast('Помилка: ' + d.error); return;
       }
-      D = d.r; V = d.v || 0;
-      if (JSON.stringify(d.c) != Ck) { C = d.c; Ck = JSON.stringify(C); drawCats(); }
+      D = fixR(d.r); V = d.v || 0;
+      const c = fixC(d.c);
+      if (JSON.stringify(c) != Ck) { C = c; Ck = JSON.stringify(C); drawCats(); }
       draw(); drawYear();
     }).catch(() => toast(a == 'data' ? 'Немає звʼязку' : '⚠ Немає звʼязку — не збережено'));
+}
+
+// нова структура груп — працює з будь-якою версією Code.gs, таблицю не змінює
+const OLD = ['Непередбачені', 'Борги'];
+const fixR = r => r.map(x => x[1] == SAV && OLD.includes(x[2]) ? [x[0], 'Потреби', x[2], x[3], x[4]]
+  : x[1] == SAV && x[2] == 'Залишок' ? [x[0], SAV, 'Подушка', x[3], x[4]] : x);
+function fixC(c) {
+  const r = c.filter(x => !(x[0] == SAV && ['Борги', 'Залишок'].includes(x[1])))
+    .map(x => x[0] == SAV && x[1] == 'Непередбачені' ? ['Потреби', x[1]] : x)
+    .filter((x, i, a) => a.findIndex(y => y[0] == x[0] && y[1] == x[1]) == i);
+  [['Потреби', 'Непередбачені'], [SAV, 'Подушка'], [SAV, 'Депозит']]
+    .forEach(n => { if (!r.some(x => x[0] == n[0] && x[1] == n[1])) r.push(n); });
+  return r;
 }
 
 /* ---------- ввід ---------- */
