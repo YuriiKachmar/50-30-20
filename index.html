@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="uk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Бюджет">
+<meta name="theme-color" content="#2a2c30">
+<link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<title>Бюджет</title>
+<style>
+:root{--bg:#2a2c30;--d:#1c1e21;--l:#383b40;--tx:#d6d8dc;--mu:#8a8f98;
+ --up:5px 5px 10px rgba(0,0,0,.5),-5px -5px 10px rgba(255,255,255,.06);--in:inset 5px 5px 10px rgba(0,0,0,.5),inset -5px -5px 10px rgba(255,255,255,.06)}
+*{box-sizing:border-box;margin:0;font-family:system-ui,sans-serif}
+html,body{width:100%;overflow-x:hidden;background:var(--bg);color:var(--tx)}
+#pages{display:flex;width:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;align-items:flex-start}
+#pages::-webkit-scrollbar{display:none}
+.page{flex:0 0 100%;width:100%;scroll-snap-align:start;padding:calc(env(safe-area-inset-top) + 16px) 14px calc(env(safe-area-inset-bottom) + 40px);min-height:100vh}
+.in{display:flex;align-items:center;gap:10px;border-radius:18px;padding:6px 8px 6px 6px;box-shadow:var(--in)}
+#amt{flex:1;min-width:0;font-size:40px;border:0;background:none;color:var(--tx);text-align:center;padding:6px;outline:0}
+#ok{border:0;background:var(--bg);color:#4ade80;font-size:24px;width:52px;height:52px;border-radius:50%;box-shadow:var(--up)}
+#ok:active{box-shadow:var(--in)}
+#note{width:100%;border:0;border-radius:14px;background:none;color:var(--tx);padding:11px 14px;font-size:15px;outline:0;margin:12px 0 16px;box-shadow:var(--in)}
+::placeholder{color:var(--mu)}
+.blk{display:flex;align-items:center;width:100%;border-radius:20px;padding:12px;margin-bottom:14px;background:var(--b,var(--bg));box-shadow:var(--in)}
+.col{flex:1}
+.t{display:block;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.6px;color:var(--c);opacity:.85;margin:0 0 10px 2px}
+.blk>b{flex:0 0 46px;font-size:18px;color:var(--c)}
+.chips{flex:1;display:flex;flex-wrap:wrap;gap:10px}
+.chips button{flex:1 0 auto;border:0;border-radius:12px;padding:10px 12px;font-size:15px;color:var(--tx);background:var(--b,var(--bg));box-shadow:var(--up);transition:box-shadow .15s,color .15s}
+.chips button:active,.chips button.on{box-shadow:var(--in);color:var(--c)}
+.chips button.add{flex:0 0 auto;color:var(--c);font-weight:700}
+.hint{text-align:right;color:var(--mu);font-size:13px;margin-top:14px}
+h3{font-size:11px;color:var(--mu);font-weight:600;margin:20px 0 8px;text-transform:uppercase;letter-spacing:.5px}
+.nav{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;font-weight:600;font-size:17px}
+.nav button{border:0;background:var(--bg);color:var(--tx);font-size:22px;width:40px;height:40px;border-radius:50%;box-shadow:var(--up)}
+.nav button:active{box-shadow:var(--in)}
+.pan{border-radius:20px;padding:14px;margin-bottom:14px;box-shadow:var(--in)}
+.pan>.row:first-child{margin-top:0}
+.tot{display:flex;justify-content:space-between;text-align:center}
+.tot span{flex:1;font-size:12px;color:var(--mu)}
+.tot b{display:block;font-size:19px;color:var(--tx);margin-top:4px}
+.row{display:flex;justify-content:space-between;font-size:14px;margin:12px 0 6px}
+.bar{display:flex;border-radius:10px;overflow:hidden;box-shadow:inset 2px 2px 4px rgba(0,0,0,.5),inset -2px -2px 4px rgba(255,255,255,.06)}
+.bar i{display:block;height:100%}
+.gold{background:linear-gradient(90deg,#a87b12,#ffd95a,#a87b12)}
+.leg{font-size:12px;color:var(--mu);margin-top:6px}
+.leg i{display:inline-block;width:14px;height:8px;border-radius:3px;margin-right:5px}
+ul{padding-left:18px;font-size:14px;line-height:1.6}
+#log div{display:flex;justify-content:space-between;font-size:13px;padding:7px 0;border-bottom:1px solid #33363b;color:var(--mu)}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:7px 2px;text-align:right;border-bottom:1px solid #33363b}
+th:first-child,td:first-child{text-align:left}
+tfoot td{font-weight:600}
+#toast{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);background:var(--bg);color:var(--tx);padding:9px 18px;border-radius:20px;box-shadow:var(--up);opacity:0;transition:.3s;pointer-events:none;z-index:9}
+.link{border:0;background:none;color:var(--mu);font-size:13px;margin-top:12px;text-decoration:underline}
+#setup{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px;z-index:10}
+#setup .pan{width:100%}
+#setup button{width:100%;border:0;background:var(--bg);color:#4ade80;font-size:17px;padding:14px;border-radius:14px;box-shadow:var(--up)}
+#setup button:active{box-shadow:var(--in)}
+html,body{overscroll-behavior:none}
+</style></head><body>
+
+<div id="pages">
+  <div class="page">
+    <div class="in"><input id="amt" inputmode="decimal" enterkeyhint="done" placeholder="0" autofocus><button id="ok" onclick="ok()">✓</button></div>
+    <input id="note" enterkeyhint="done" placeholder="коментар (необовʼязково)">
+    <div id="cats"></div>
+    <div class="hint">місяць — гортайте ←</div>
+  </div>
+  <div class="page">
+    <div class="nav pan"><button onclick="mv(-1)">‹</button><span id="mon"></span><button onclick="mv(1)">›</button></div>
+    <div id="sum"></div>
+    <h3>Висновки</h3><ul id="tips"></ul>
+    <h3>Записи місяця</h3><div id="log"></div>
+    <button class="link" onclick="confirm('Видалити останній запис?')&&run('undo')">↶ Скасувати останній запис</button>
+    <div class="hint">рік — гортайте ←</div>
+  </div>
+  <div class="page">
+    <div class="nav pan"><button onclick="Y--;drawYear()">‹</button><span id="yr"></span><button onclick="Y++;drawYear()">›</button></div>
+    <div id="ysum"></div>
+    <h3>Висновки за рік</h3><ul id="ytips"></ul>
+    <h3>По місяцях</h3><div id="ytab"></div>
+    <button class="link" onclick="setup.style.display='flex'">Змінити ключ доступу</button>
+  </div>
+</div>
+<div id="toast"></div>
+<div id="setup"><div class="pan">
+  <h3 style="margin-top:0">Ключ доступу</h3>
+  <input id="skey" placeholder="введіть ключ" autocomplete="off" autocapitalize="off" style="width:100%;border:0;border-radius:14px;background:none;color:var(--tx);padding:12px 14px;font-size:16px;outline:0;margin-bottom:16px;box-shadow:var(--in)">
+  <button onclick="saveKey()">Зберегти</button>
+</div></div>
+
+<script>
+const G = { 'Потреби': [50, '#60a5fa', '#1c2433'], 'Бажання': [30, '#34d399', '#182b24'], 'Заощадження': [20, '#fbbf24', '#2c2819'] };
+const INC = 'Дохід';
+const pad = n => String(n).padStart(2, '0');
+const ym = d => d.getFullYear() + '-' + pad(d.getMonth() + 1);
+const f = n => Math.round(n).toLocaleString('uk');
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+let D = [], C = [], Ck = '', sel = null, M = ym(new Date()), Y = new Date().getFullYear();
+
+function toast(t) { const e = document.getElementById('toast'); e.textContent = t; e.style.opacity = 1; setTimeout(() => e.style.opacity = 0, 1500); }
+const API = 'https://script.google.com/macros/s/AKfycbycQGfLNHfyuPHjPCB1rizwRrjP_palBItmgqPkEivE_f9mmwhM1SMGRWGr0RKL4g0Y/exec';   // посилання на розгортання Apps Script (…/exec)
+const ls = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : (v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v)); } catch (e) {} };
+let KEY = ls('key') || '';
+function saveKey() { KEY = skey.value.trim(); if (!KEY) return; ls('key', KEY); setup.style.display = 'none'; run('data'); }
+function run(a, p = {}) {
+  if (!KEY) { setup.style.display = 'flex'; return; }
+  fetch(API, { method: 'POST', body: JSON.stringify({ key: KEY, a, ...p }) })
+    .then(r => r.json()).then(d => {
+      if (!d.ok) {
+        if (d.error == 'bad key') { KEY = ''; ls('key', null); setup.style.display = 'flex'; }
+        toast('Помилка: ' + d.error); return;
+      }
+      D = d.r;
+      if (JSON.stringify(d.c) != Ck) { C = d.c; Ck = JSON.stringify(C); drawCats(); }
+      draw(); drawYear();
+    }).catch(() => toast(a == 'data' ? 'Немає звʼязку' : '⚠ Немає звʼязку — не збережено'));
+}
+
+/* ---------- ввід ---------- */
+const btn = (g, c, label) => `<button data-g="${esc(g)}" data-c="${esc(c)}" onclick="pick(this)">${esc(label || c)}</button>`;
+function drawCats() {
+  let h = '';
+  for (const g in G) h += `<div class="blk" style="--c:${G[g][1]};--b:${G[g][2]}"><b>${G[g][0]}%</b><div class="col"><span class="t">${g}</span><div class="chips">` +
+    C.filter(x => x[0] == g).map(x => x[1]).sort((a, b) => a.localeCompare(b, 'uk')).map(c => btn(g, c)).join('') +
+    `<button class="add" onclick="newCat('${g}')">+</button></div></div></div>`;
+  cats.innerHTML = h + `<div class="blk" style="--c:#4ade80"><b>₴</b><div class="chips">${btn(INC, INC, '+ Дохід')}</div></div>`;
+  sel = null;
+}
+function newCat(g) { const c = (prompt('Нова категорія у блок «' + g + '»') || '').trim(); if (c) run('addCat', { g, c }); }
+const val = () => parseFloat(amt.value.replace(',', '.'));
+function mark(b) { document.querySelectorAll('.chips .on').forEach(x => x.classList.remove('on')); if (b) b.classList.add('on'); }
+function pick(b) {
+  const g = b.dataset.g, c = b.dataset.c;
+  if (val() > 0) return save(g, c);
+  sel = [g, c]; mark(b); amt.placeholder = c; amt.focus();
+}
+function ok() { if (!sel) { toast('Оберіть категорію'); return; } save(...sel); }
+amt.onkeydown = note.onkeydown = e => { if (e.key == 'Enter') { e.preventDefault(); ok(); } };
+function save(g, c) {
+  const v = val();
+  if (!(v > 0)) { toast('Введіть суму'); amt.focus(); return; }
+  toast('✓ ' + c + ' ' + f(v));
+  run('add', { g, c, sum: v, note: note.value });
+  amt.value = note.value = ''; sel = null; mark(); amt.placeholder = '0'; M = ym(new Date());
+}
+
+/* ---------- місяць ---------- */
+// смужка: товщина ∝ частці блоку; основний колір + червона перевитрата / золотий залишок
+function bar(g, v, plan, rest) {
+  const [p, c] = G[g], over = rest ? 0 : Math.max(v - plan, 0), base = rest ? v : Math.min(v, plan);
+  const W = Math.max(plan, v + rest) || 1, w = x => (x / W * 100) + '%';
+  let h = `<div class="bar" style="height:${p / 2.5}px"><i style="width:${w(base)};background:${c}"></i>` +
+    (over ? `<i style="width:${w(over)};background:#f87171"></i>` : '') + (rest ? `<i class="gold" style="width:${w(rest)}"></i>` : '') + '</div>';
+  if (over) h += `<div class="leg"><i style="background:#f87171"></i>перевитрата ${f(over)}</div>`;
+  if (rest) h += `<div class="leg"><i class="gold"></i>залишок ${f(rest)}</div>`;
+  return h;
+}
+function panels(s) {
+  const I = s[INC] || 0, sp = Object.keys(G).reduce((a, g) => a + (s[g] || 0), 0), red = 'style="color:#f87171"';
+  let h = `<div class="pan tot"><span>Дохід<b>${f(I)}</b></span><span>Витрачено<b ${sp > I ? red : ''}>${f(sp)}</b></span><span>Залишок<b ${I - sp < 0 ? red : ''}>${f(I - sp)}</b></span></div><div class="pan">`;
+  for (const g in G) {
+    const p = G[g][0], plan = I * p / 100, v = s[g] || 0, sav = g == 'Заощадження';
+    h += `<div class="row"><span>${g}</span><span ${v > plan && !sav ? red : ''}>${f(v)} / ${f(plan)} · ${I ? Math.round(v / I * 100) : 0}% з ${p}%</span></div>
+      ${bar(g, v, plan, sav ? Math.max(I - sp, 0) : 0)}`;
+  }
+  return h + '</div>';
+}
+function mv(d) { const [y, m] = M.split('-').map(Number); M = ym(new Date(y, m - 1 + d)); draw(); }
+function sums(prefix) { const s = {}; D.filter(r => r[0].startsWith(prefix)).forEach(r => s[r[1]] = (s[r[1]] || 0) + r[3]); return s; }
+function draw() {
+  const [y, m] = M.split('-').map(Number);
+  mon.textContent = new Date(y, m - 1).toLocaleString('uk', { month: 'long', year: 'numeric' });
+  const R = D.filter(r => r[0].startsWith(M)), s = sums(M), cat = {};
+  R.forEach(r => { if (r[1] != INC) cat[r[2]] = (cat[r[2]] || 0) + r[3]; });
+  const I = s[INC] || 0, sp = Object.keys(G).reduce((a, g) => a + (s[g] || 0), 0), t = [];
+
+  if (!I) t.push('Внесіть дохід за місяць — від нього рахуються ліміти 50/30/20.');
+  for (const g in G) {
+    const p = G[g][0], plan = I * p / 100, v = s[g] || 0, sav = g == 'Заощадження';
+    if (I) t.push(sav ? (v >= plan ? 'Ціль заощаджень 20% виконано ✓' : `До 20% заощаджень бракує ${f(plan - v)}`)
+                      : (v > plan ? `⚠ ${g}: перевищено на ${f(v - plan)}` : `${g}: можна ще ${f(plan - v)}`));
+  }
+  if (I && sp > I) t.push(`⚠ Витрати перевищують дохід на ${f(sp - I)}`);
+  const left = I * 0.8 - (s['Потреби'] || 0) - (s['Бажання'] || 0), now = new Date();
+  if (I && M == ym(now) && left > 0) t.push(`Ліміт ~${f(left / (new Date(y, m, 0).getDate() - now.getDate() + 1))}/день на потреби й бажання до кінця місяця`);
+  const top = Object.entries(cat).sort((a, b) => b[1] - a[1])[0];
+  if (top) t.push(`Найбільше: ${esc(top[0])} — ${f(top[1])}${sp ? ' (' + Math.round(top[1] / sp * 100) + '% витрат)' : ''}`);
+
+  sum.innerHTML = panels(s);
+  tips.innerHTML = t.map(x => `<li>${x}</li>`).join('');
+  log.innerHTML = R.slice().reverse().map(r => `<div><span>${r[0].slice(8, 10)}.${r[0].slice(5, 7)} ${esc(r[2])}${r[4] ? ' · ' + esc(r[4]) : ''}</span>
+    <b style="color:${r[1] == INC ? '#4ade80' : 'var(--tx)'}">${r[1] == INC ? '+' : '−'}${f(r[3])}</b></div>`).join('') || '<div>Порожньо</div>';
+}
+
+/* ---------- рік ---------- */
+function drawYear() {
+  yr.textContent = Y + ' рік';
+  const T = {}, keys = [INC, ...Object.keys(G)];
+  let rows = '', n = 0, minus = 0;
+  for (let m = 1; m <= 12; m++) {
+    const s = sums(Y + '-' + pad(m)), I = s[INC] || 0, sp = Object.keys(G).reduce((a, g) => a + (s[g] || 0), 0);
+    if (!I && !sp) continue;
+    n++; if (sp > I) minus++;
+    keys.forEach(k => T[k] = (T[k] || 0) + (s[k] || 0));
+    rows += `<tr><td>${new Date(Y, m - 1).toLocaleString('uk', { month: 'short' })}</td><td>${f(I)}</td>` +
+      Object.keys(G).map(g => `<td>${f(s[g] || 0)}</td>`).join('') + `<td style="color:${I - sp < 0 ? '#f87171' : 'inherit'}">${f(I - sp)}</td></tr>`;
+  }
+  if (!n) { ysum.innerHTML = '<div class="pan" style="color:var(--mu);font-size:14px">Немає даних</div>'; ytab.innerHTML = ytips.innerHTML = ''; return; }
+  const I = T[INC], sp = Object.keys(G).reduce((a, g) => a + T[g], 0);
+  ysum.innerHTML = panels(T);
+  ytab.innerHTML = `<div class="pan"><table><thead><tr><th>Міс</th><th>Дохід</th>` +
+    Object.keys(G).map(g => `<th style="color:${G[g][1]}">${G[g][0]}%</th>`).join('') + `<th>Зал.</th></tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr><td>Разом</td><td>${f(I)}</td>${Object.keys(G).map(g => `<td>${f(T[g])}</td>`).join('')}<td>${f(I - sp)}</td></tr>
+    <tr><td>% доходу</td><td></td>${Object.keys(G).map(g => `<td>${I ? Math.round(T[g] / I * 100) : 0}%</td>`).join('')}<td>${I ? Math.round((I - sp) / I * 100) : 0}%</td></tr></tfoot></table></div>`;
+  const t = [];
+  if (I) for (const g in G) {
+    const pc = Math.round(T[g] / I * 100), p = G[g][0], bad = g == 'Заощадження' ? pc < p : pc > p;
+    t.push(`${bad ? '⚠ ' : '✓ '}${g}: ${pc}% доходу (ціль ${p}%)`);
+  }
+  t.push(`Середні витрати на місяць: ${f(sp / n)}`);
+  t.push(`Заощаджено за рік: ${f(T['Заощадження'])}`);
+  if (minus) t.push(`⚠ Місяців, коли витрати перевищили дохід: ${minus}`);
+  ytips.innerHTML = t.map(x => `<li>${x}</li>`).join('');
+}
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) run('data'); });
+run('data');
+</script>
+</body></html>
