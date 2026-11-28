@@ -20,6 +20,8 @@ html,body{width:100%;overflow-x:hidden;background:var(--bg);color:var(--tx)}
 #amt{flex:1;min-width:0;font-size:40px;border:0;background:none;color:var(--tx);text-align:center;padding:6px;outline:0}
 #ok{border:0;background:var(--bg);color:#4ade80;font-size:24px;width:52px;height:52px;border-radius:50%;box-shadow:var(--up)}
 #ok:active{box-shadow:var(--in)}
+@keyframes bl{50%{background:#4ade80;color:#111}}
+#ok.blink{animation:bl 1s ease-in-out infinite}
 #note{width:100%;border:0;border-radius:14px;background:none;color:var(--tx);padding:11px 14px;font-size:15px;outline:0;margin:12px 0 16px;box-shadow:var(--in)}
 ::placeholder{color:var(--mu)}
 .blk{display:flex;align-items:center;width:100%;border-radius:20px;padding:12px;margin-bottom:14px;background:var(--b,var(--bg));box-shadow:var(--in)}
@@ -127,11 +129,15 @@ function drawCats() {
     C.filter(x => x[0] == g).map(x => x[1]).sort((a, b) => a.localeCompare(b, 'uk')).map(c => btn(g, c)).join('') +
     `<button class="add" onclick="newCat('${g}')">+</button></div></div></div>`;
   cats.innerHTML = h + `<div class="blk" style="--c:#4ade80"><b>₴</b><div class="chips">${btn(INC, INC, '+ Дохід')}</div></div>`;
-  sel = null;
+  sel = null; mark();
 }
 function newCat(g) { const c = (prompt('Нова категорія у блок «' + g + '»') || '').trim(); if (c) run('addCat', { g, c }); }
 const val = () => parseFloat(amt.value.replace(',', '.'));
-function mark(b) { document.querySelectorAll('.chips .on').forEach(x => x.classList.remove('on')); if (b) b.classList.add('on'); }
+function mark(b) {
+  document.querySelectorAll('.chips .on').forEach(x => x.classList.remove('on'));
+  if (b) b.classList.add('on');
+  document.getElementById('ok').classList.toggle('blink', !!b);   // ✓ блимає, поки є вибрана категорія
+}
 function pick(b) {
   sel = [b.dataset.g, b.dataset.c]; mark(b);   // лише вибір; запис — кнопкою ✓
   if (!(val() > 0)) { amt.placeholder = sel[1]; amt.focus(); }
