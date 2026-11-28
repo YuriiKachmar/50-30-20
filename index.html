@@ -183,14 +183,23 @@ function draw() {
   const I = s[INC] || 0, sp = Object.keys(G).reduce((a, g) => a + (s[g] || 0), 0), t = [];
 
   if (!I) t.push('Внесіть дохід за місяць — від нього рахуються ліміти 50/30/20.');
-  for (const g in G) {
-    const p = G[g][0], plan = I * p / 100, v = s[g] || 0, sav = g == 'Заощадження';
-    if (I) t.push(sav ? (v >= plan ? 'Ціль заощаджень 20% виконано ✓' : `До 20% заощаджень бракує ${f(plan - v)}`)
-                      : (v > plan ? `⚠ ${g}: перевищено на ${f(v - plan)}` : `${g}: можна ще ${f(plan - v)}`));
+  else {
+    // пріоритет: 1) заощадження 20% захищені, 2) потреби, 3) бажання — з того, що лишилось
+    const N = s['Потреби'] || 0, W = s['Бажання'] || 0, S = s['Заощадження'] || 0;
+    const pN = I * .5, pW = I * .3, pS = I * .2;
+    const free = I - Math.max(pS, S) - N - W;            // можна ще витратити, не чіпаючи заощаджень
+    t.push(N > pN ? `⚠ Потреби: перевищено на ${f(N - pN)} — це зменшує бюджет на бажання`
+                  : `Потреби: можна ще ${f(Math.max(Math.min(pN - N, free), 0))}`);
+    const wl = Math.min(pW - W, free);
+    if (W > pW) t.push(`⚠ Бажання: перевищено на ${f(W - pW)}`);
+    else if (wl > 0) t.push(`Бажання: можна ще ${f(wl)}` + (wl < pW - W ? ` (ліміт зменшено на ${f(pW - W - wl)} через перевитрати на потреби)` : ''));
+    else t.push('⚠ Бажання: коштів не лишилось — кожна витрата зменшить заощадження');
+    if (S >= pS) t.push('Ціль заощаджень 20% виконано ✓');
+    else t.push(`До 20% заощаджень бракує ${f(pS - S)}` + (free < 0 ? ` — перевитрати вже забрали з них ${f(Math.min(-free, pS - S))}` : ''));
+    if (sp > I) t.push(`⚠ Витрати перевищують дохід на ${f(sp - I)}`);
+    const now = new Date();
+    if (M == ym(now) && free > 0) t.push(`Ліміт ~${f(free / (new Date(y, m, 0).getDate() - now.getDate() + 1))}/день на потреби й бажання до кінця місяця`);
   }
-  if (I && sp > I) t.push(`⚠ Витрати перевищують дохід на ${f(sp - I)}`);
-  const left = I * 0.8 - (s['Потреби'] || 0) - (s['Бажання'] || 0), now = new Date();
-  if (I && M == ym(now) && left > 0) t.push(`Ліміт ~${f(left / (new Date(y, m, 0).getDate() - now.getDate() + 1))}/день на потреби й бажання до кінця місяця`);
   const top = Object.entries(cat).sort((a, b) => b[1] - a[1])[0];
   if (top) t.push(`Найбільше: ${esc(top[0])} — ${f(top[1])}${sp ? ' (' + Math.round(top[1] / sp * 100) + '% витрат)' : ''}`);
 
