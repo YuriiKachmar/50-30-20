@@ -42,6 +42,7 @@ h3{font-size:11px;color:var(--mu);font-weight:600;margin:20px 0 8px;text-transfo
 .tot{display:flex;justify-content:space-between;text-align:center}
 .tot span{flex:1;font-size:12px;color:var(--mu)}
 .tot b{display:block;font-size:19px;color:var(--tx);margin-top:4px}
+.tot small{display:block;font-size:11px;color:#ffd95a;margin-top:2px}
 .row{display:flex;justify-content:space-between;font-size:14px;margin:12px 0 6px}
 .bar{display:flex;border-radius:10px;overflow:hidden;box-shadow:inset 2px 2px 4px rgba(0,0,0,.5),inset -2px -2px 4px rgba(255,255,255,.06)}
 .bar i{display:block;height:100%}
@@ -73,6 +74,7 @@ html,body{overscroll-behavior:none}
     <div class="hint">місяць — гортайте ←</div>
   </div>
   <div class="page">
+    <div id="acc"></div>
     <div class="nav pan"><button onclick="mv(-1)">‹</button><span id="mon"></span><button onclick="mv(1)">›</button></div>
     <div id="sum"></div>
     <h3>Висновки</h3><ul id="tips"></ul>
@@ -96,13 +98,14 @@ html,body{overscroll-behavior:none}
 </div></div>
 
 <script>
-const G = { 'Потреби': [50, '#60a5fa', '#1c2433'], 'Бажання': [30, '#34d399', '#182b24'], 'Заощадження': [20, '#fbbf24', '#2c2819'] };
+const G = { 'Потреби': [50, '#60a5fa', '#1c2433'], 'Бажання': [30, '#34d399', '#182b24'], 'Заощадження': [20, '#fbbf24', '#2c2819', 'Накопичення'] };
+const SAV = 'Заощадження', WD = 'Зняття', L = g => G[g][3] || g;   // WD — зняття з накопичень
 const INC = 'Дохід';
 const pad = n => String(n).padStart(2, '0');
 const ym = d => d.getFullYear() + '-' + pad(d.getMonth() + 1);
 const f = n => Math.round(n).toLocaleString('uk');
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-let V = 0, D = [], C = [], Ck = '', sel = null, M = ym(new Date()), Y = new Date().getFullYear();
+let wd = false, V = 0, D = [], C = [], Ck = '', sel = null, M = ym(new Date()), Y = new Date().getFullYear();
 
 function toast(t) { const e = document.getElementById('toast'); e.textContent = t; e.style.opacity = 1; setTimeout(() => e.style.opacity = 0, 1500); }
 const API = 'https://script.google.com/macros/s/AKfycbycQGfLNHfyuPHjPCB1rizwRrjP_palBItmgqPkEivE_f9mmwhM1SMGRWGr0RKL4g0Y/exec';   // посилання на розгортання Apps Script (…/exec)
@@ -127,31 +130,34 @@ function run(a, p = {}) {
 const btn = (g, c, label) => `<button data-g="${esc(g)}" data-c="${esc(c)}" onclick="pick(this)">${esc(label || c)}</button>`;
 function drawCats() {
   let h = '';
-  for (const g in G) h += `<div class="blk" style="--c:${G[g][1]};--b:${G[g][2]}"><b>${G[g][0]}%</b><div class="col"><span class="t">${g}</span><div class="chips">` +
+  for (const g in G) h += `<div class="blk" style="--c:${G[g][1]};--b:${G[g][2]}"><b>${G[g][0]}%</b><div class="col"><span class="t">${L(g)}</span><div class="chips">` +
     C.filter(x => x[0] == g).map(x => x[1]).sort((a, b) => a.localeCompare(b, 'uk')).map(c => btn(g, c)).join('') +
-    `<button class="add" onclick="newCat('${g}')">+</button></div></div></div>`;
+    `<button class="add" onclick="newCat('${g}')">+</button>` +
+    (g == SAV ? `<button class="add" id="wdb" onclick="wdMode()">− Зняти</button>` : '') + '</div></div></div>';
   cats.innerHTML = h + `<div class="blk" style="--c:#4ade80"><b>₴</b><div class="chips">${btn(INC, INC, '+ Дохід')}</div></div>`;
-  sel = null; mark();
+  sel = null; wd = false; mark();
 }
-function newCat(g) { const c = (prompt('Нова категорія у блок «' + g + '»') || '').trim(); if (c) run('addCat', { g, c }); }
+function newCat(g) { const c = (prompt('Нова категорія у блок «' + L(g) + '»') || '').trim(); if (c) run('addCat', { g, c }); }
 const val = () => parseFloat(amt.value.replace(',', '.'));
 function mark(b) {
   document.querySelectorAll('.chips .on').forEach(x => x.classList.remove('on'));
+  const w = document.getElementById('wdb'); if (w) w.classList.toggle('on', wd);
   if (b) b.classList.add('on');
   document.getElementById('ok').classList.toggle('blink', !!b);   // ✓ блимає, поки є вибрана категорія
 }
+function wdMode() { wd = !wd; sel = null; mark(); if (wd) toast('Оберіть, звідки зняти'); }
 function pick(b) {
-  sel = [b.dataset.g, b.dataset.c]; mark(b);   // лише вибір; запис — кнопкою ✓
-  if (!(val() > 0)) { amt.placeholder = sel[1]; amt.focus(); }
+  sel = [wd && b.dataset.g == SAV ? WD : b.dataset.g, b.dataset.c]; mark(b);   // лише вибір; запис — кнопкою ✓
+  if (!(val() > 0)) { amt.placeholder = (sel[0] == WD ? 'зняти: ' : '') + sel[1]; amt.focus(); }
 }
 function ok() { if (!sel) { toast('Оберіть категорію'); return; } save(...sel); }
 amt.onkeydown = note.onkeydown = e => { if (e.key == 'Enter') { e.preventDefault(); ok(); } };
 function save(g, c) {
   const v = val();
   if (!(v > 0)) { toast('Введіть суму'); amt.focus(); return; }
-  toast('✓ ' + c + ' ' + f(v));
+  toast((g == WD ? '✓ Знято з ' : '✓ ') + c + ' ' + f(v));
   run('add', { g, c, sum: v, note: note.value });
-  amt.value = note.value = ''; sel = null; mark(); amt.placeholder = '0'; M = ym(new Date());
+  amt.value = note.value = ''; sel = null; wd = false; mark(); amt.placeholder = '0'; M = ym(new Date());
 }
 
 /* ---------- місяць ---------- */
@@ -166,20 +172,34 @@ function bar(g, v, plan, rest) {
   return h;
 }
 function panels(s) {
-  const I = s[INC] || 0, sp = Object.keys(G).reduce((a, g) => a + (s[g] || 0), 0), red = 'style="color:#f87171"';
-  let h = `<div class="pan tot"><span>Дохід<b>${f(I)}</b></span><span>Витрачено<b ${sp > I ? red : ''}>${f(sp)}</b></span><span>Залишок<b ${I - sp < 0 ? red : ''}>${f(I - sp)}</b></span></div><div class="pan">`;
+  const I = s[INC] || 0, X = s[WD] || 0, av = I + X, sp = Object.keys(G).reduce((a, g) => a + (s[g] || 0), 0), red = 'style="color:#f87171"';
+  let h = `<div class="pan tot"><span>Дохід<b>${f(I)}</b>${X ? `<small>+${f(X)} з накопичень</small>` : ''}</span><span>Витрачено<b ${sp > av ? red : ''}>${f(sp)}</b></span><span>Залишок<b ${av - sp < 0 ? red : ''}>${f(av - sp)}</b></span></div><div class="pan">`;
   for (const g in G) {
-    const p = G[g][0], plan = I * p / 100, v = s[g] || 0, sav = g == 'Заощадження';
-    h += `<div class="row"><span>${g}</span><span ${v > plan && !sav ? red : ''}>${f(v)} / ${f(plan)} · ${I ? Math.round(v / I * 100) : 0}% з ${p}%</span></div>
-      ${bar(g, v, plan, sav ? Math.max(I - sp, 0) : 0)}`;
+    const p = G[g][0], plan = I * p / 100, v = s[g] || 0, sav = g == SAV;
+    h += `<div class="row"><span>${L(g)}</span><span ${v > plan && !sav ? red : ''}>${f(v)} / ${f(plan)} · ${I ? Math.round(v / I * 100) : 0}% з ${p}%</span></div>
+      ${bar(g, v, plan, sav ? Math.max(av - sp, 0) : 0)}`;
   }
   return h + '</div>';
 }
 function moveRest(v) {
-  if (!confirm(`Записати ${f(v)} у «Заощадження → Залишок» за цей місяць?`)) return;
+  if (!confirm(`Записати ${f(v)} у «Накопичення → Подушка» за цей місяць?`)) return;
   const [y, m] = M.split('-').map(Number);
-  run('add', { g: 'Заощадження', c: 'Залишок', sum: v, d: `${M}-${pad(new Date(y, m, 0).getDate())}` });
+  run('add', { g: SAV, c: 'Подушка', sum: v, d: `${M}-${pad(new Date(y, m, 0).getDate())}` });
   toast('✓ Залишок перенесено');
+}
+// «Відкладено всього»: внески в накопичення за весь час мінус зняття
+function stash() {
+  const b = {}, nm = {};
+  D.forEach(r => {
+    if (r[1] == SAV) b[r[2]] = (b[r[2]] || 0) + r[3];
+    if (r[1] == WD) b[r[2]] = (b[r[2]] || 0) - r[3];
+    if (r[1] == 'Потреби') nm[r[0].slice(0, 7)] = (nm[r[0].slice(0, 7)] || 0) + r[3];
+  });
+  const tot = Object.values(b).reduce((a, v) => a + v, 0), ks = Object.keys(nm);
+  const avgN = ks.length ? ks.reduce((a, k) => a + nm[k], 0) / ks.length : 0, mon = avgN ? (b['Подушка'] || 0) / avgN : 0;
+  return `<div class="pan"><div class="tot"><span>Відкладено всього<b style="color:#ffd95a;font-size:26px">${f(tot)}</b></span></div>` +
+    Object.entries(b).filter(x => Math.round(x[1])).sort((x, y) => y[1] - x[1]).map(([k, v]) => `<div class="row"><span>${esc(k)}</span><span>${f(v)}</span></div>`).join('') +
+    (avgN ? `<div class="leg" style="margin-top:10px">Подушка покриває ${mon.toFixed(1)} міс. потреб ${mon >= 3 ? '✓' : '(мета 3–6)'}</div>` : '') + '</div>';
 }
 function mv(d) { const [y, m] = M.split('-').map(Number); M = ym(new Date(y, m - 1 + d)); draw(); }
 function sums(prefix) { const s = {}; D.filter(r => r[0].startsWith(prefix)).forEach(r => s[r[1]] = (s[r[1]] || 0) + r[3]); return s; }
@@ -187,24 +207,24 @@ function draw() {
   const [y, m] = M.split('-').map(Number);
   mon.textContent = new Date(y, m - 1).toLocaleString('uk', { month: 'long', year: 'numeric' });
   const R = D.filter(r => r[0].startsWith(M)), s = sums(M), cat = {};
-  R.forEach(r => { if (r[1] != INC) cat[r[2]] = (cat[r[2]] || 0) + r[3]; });
+  R.forEach(r => { if (r[1] != INC && r[1] != WD) cat[r[2]] = (cat[r[2]] || 0) + r[3]; });
   const I = s[INC] || 0, sp = Object.keys(G).reduce((a, g) => a + (s[g] || 0), 0), t = [];
 
   if (!I) t.push('Внесіть дохід за місяць — від нього рахуються ліміти 50/30/20.');
   else {
     // пріоритет: 1) заощадження 20% захищені, 2) потреби, 3) бажання — з того, що лишилось
-    const N = s['Потреби'] || 0, W = s['Бажання'] || 0, S = s['Заощадження'] || 0;
+    const N = s['Потреби'] || 0, W = s['Бажання'] || 0, S = s[SAV] || 0, X = s[WD] || 0;
     const pN = I * .5, pW = I * .3, pS = I * .2;
-    const free = I - Math.max(pS, S) - N - W;            // можна ще витратити, не чіпаючи заощаджень
+    const free = I + X - Math.max(pS, S) - N - W;            // можна ще витратити, не чіпаючи заощаджень
     t.push(N > pN ? `⚠ Потреби: перевищено на ${f(N - pN)} — це зменшує бюджет на бажання`
                   : `Потреби: можна ще ${f(Math.max(Math.min(pN - N, free), 0))}`);
     const wl = Math.min(pW - W, free);
     if (W > pW) t.push(`⚠ Бажання: перевищено на ${f(W - pW)}`);
     else if (wl > 0) t.push(`Бажання: можна ще ${f(wl)}` + (wl < pW - W ? ` (ліміт зменшено на ${f(pW - W - wl)} через перевитрати на потреби)` : ''));
     else t.push('⚠ Бажання: коштів не лишилось — кожна витрата зменшить заощадження');
-    if (S >= pS) t.push('Ціль заощаджень 20% виконано ✓');
-    else t.push(`До 20% заощаджень бракує ${f(pS - S)}` + (free < 0 ? ` — перевитрати вже забрали з них ${f(Math.min(-free, pS - S))}` : ''));
-    if (sp > I) t.push(`⚠ Витрати перевищують дохід на ${f(sp - I)}`);
+    if (S >= pS) t.push('Ціль накопичень 20% виконано ✓');
+    else t.push(`До 20% накопичень бракує ${f(pS - S)}` + (free < 0 ? ` — перевитрати вже забрали з них ${f(Math.min(-free, pS - S))}` : ''));
+    if (sp > I + X) t.push(`⚠ Витрати перевищують дохід на ${f(sp - I - X)}`);
     const now = new Date();
     if (M == ym(now) && free > 0) t.push(`Ліміт ~${f(free / (new Date(y, m, 0).getDate() - now.getDate() + 1))}/день на потреби й бажання до кінця місяця`);
   }
@@ -212,21 +232,22 @@ function draw() {
   if (top) t.push(`Найбільше: ${esc(top[0])} — ${f(top[1])}${sp ? ' (' + Math.round(top[1] / sp * 100) + '% витрат)' : ''}`);
 
   // перенесення залишку минулого місяця в заощадження (категорія «Залишок»)
-  const rest = I - sp;
+  const rest = I + (s[WD] || 0) - sp;
+  acc.innerHTML = stash();
   sum.innerHTML = panels(s) + (V >= 2 && I && rest > 0 && M < ym(new Date())
     ? `<button class="act" onclick="moveRest(${Math.round(rest * 100) / 100})">Перенести залишок ${f(rest)} у заощадження</button>` : '');
   tips.innerHTML = t.map(x => `<li>${x}</li>`).join('');
-  log.innerHTML = R.slice().reverse().map(r => `<div><span>${r[0].slice(8, 10)}.${r[0].slice(5, 7)} ${esc(r[2])}${r[4] ? ' · ' + esc(r[4]) : ''}</span>
-    <b style="color:${r[1] == INC ? '#4ade80' : 'var(--tx)'}">${r[1] == INC ? '+' : '−'}${f(r[3])}</b></div>`).join('') || '<div>Порожньо</div>';
+  log.innerHTML = R.slice().reverse().map(r => `<div><span>${r[0].slice(8, 10)}.${r[0].slice(5, 7)} ${esc(r[2])}${r[1] == WD ? ' · зняття' : ''}${r[4] ? ' · ' + esc(r[4]) : ''}</span>
+    <b style="color:${r[1] == INC ? '#4ade80' : r[1] == WD ? '#ffd95a' : 'var(--tx)'}">${r[1] == INC || r[1] == WD ? '+' : '−'}${f(r[3])}</b></div>`).join('') || '<div>Порожньо</div>';
 }
 
 /* ---------- рік ---------- */
 function drawYear() {
   yr.textContent = Y + ' рік';
-  const T = {}, keys = [INC, ...Object.keys(G)];
+  const T = {}, keys = [INC, WD, ...Object.keys(G)];
   let rows = '', n = 0, minus = 0;
   for (let m = 1; m <= 12; m++) {
-    const s = sums(Y + '-' + pad(m)), I = s[INC] || 0, sp = Object.keys(G).reduce((a, g) => a + (s[g] || 0), 0);
+    const s = sums(Y + '-' + pad(m)), I = (s[INC] || 0) + (s[WD] || 0), sp = Object.keys(G).reduce((a, g) => a + (s[g] || 0), 0);
     if (!I && !sp) continue;
     n++; if (sp > I) minus++;
     keys.forEach(k => T[k] = (T[k] || 0) + (s[k] || 0));
@@ -234,19 +255,19 @@ function drawYear() {
       Object.keys(G).map(g => `<td>${f(s[g] || 0)}</td>`).join('') + `<td style="color:${I - sp < 0 ? '#f87171' : 'inherit'}">${f(I - sp)}</td></tr>`;
   }
   if (!n) { ysum.innerHTML = '<div class="pan" style="color:var(--mu);font-size:14px">Немає даних</div>'; ytab.innerHTML = ytips.innerHTML = ''; return; }
-  const I = T[INC], sp = Object.keys(G).reduce((a, g) => a + T[g], 0);
+  const I = T[INC] + T[WD], sp = Object.keys(G).reduce((a, g) => a + T[g], 0);
   ysum.innerHTML = panels(T);
   ytab.innerHTML = `<div class="pan"><table><thead><tr><th>Міс</th><th>Дохід</th>` +
     Object.keys(G).map(g => `<th style="color:${G[g][1]}">${G[g][0]}%</th>`).join('') + `<th>Зал.</th></tr></thead><tbody>${rows}</tbody>
     <tfoot><tr><td>Разом</td><td>${f(I)}</td>${Object.keys(G).map(g => `<td>${f(T[g])}</td>`).join('')}<td>${f(I - sp)}</td></tr>
     <tr><td>% доходу</td><td></td>${Object.keys(G).map(g => `<td>${I ? Math.round(T[g] / I * 100) : 0}%</td>`).join('')}<td>${I ? Math.round((I - sp) / I * 100) : 0}%</td></tr></tfoot></table></div>`;
   const t = [];
-  if (I) for (const g in G) {
-    const pc = Math.round(T[g] / I * 100), p = G[g][0], bad = g == 'Заощадження' ? pc < p : pc > p;
-    t.push(`${bad ? '⚠ ' : '✓ '}${g}: ${pc}% доходу (ціль ${p}%)`);
+  if (T[INC]) for (const g in G) {
+    const pc = Math.round(T[g] / T[INC] * 100), p = G[g][0], bad = g == SAV ? pc < p : pc > p;
+    t.push(`${bad ? '⚠ ' : '✓ '}${L(g)}: ${pc}% доходу (ціль ${p}%)`);
   }
   t.push(`Середні витрати на місяць: ${f(sp / n)}`);
-  t.push(`Заощаджено за рік: ${f(T['Заощадження'])}`);
+  t.push(`Відкладено за рік: ${f(T[SAV] - T[WD])}`);
   if (minus) t.push(`⚠ Місяців, коли витрати перевищили дохід: ${minus}`);
   ytips.innerHTML = t.map(x => `<li>${x}</li>`).join('');
 }
