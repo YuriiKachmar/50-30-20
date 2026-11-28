@@ -133,9 +133,8 @@ function newCat(g) { const c = (prompt('Нова категорія у блок 
 const val = () => parseFloat(amt.value.replace(',', '.'));
 function mark(b) { document.querySelectorAll('.chips .on').forEach(x => x.classList.remove('on')); if (b) b.classList.add('on'); }
 function pick(b) {
-  const g = b.dataset.g, c = b.dataset.c;
-  if (val() > 0) return save(g, c);
-  sel = [g, c]; mark(b); amt.placeholder = c; amt.focus();
+  sel = [b.dataset.g, b.dataset.c]; mark(b);   // лише вибір; запис — кнопкою ✓
+  if (!(val() > 0)) { amt.placeholder = sel[1]; amt.focus(); }
 }
 function ok() { if (!sel) { toast('Оберіть категорію'); return; } save(...sel); }
 amt.onkeydown = note.onkeydown = e => { if (e.key == 'Enter') { e.preventDefault(); ok(); } };
