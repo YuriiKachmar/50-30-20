@@ -56,6 +56,8 @@ th:first-child,td:first-child{text-align:left}
 tfoot td{font-weight:600}
 #toast{position:fixed;top:calc(env(safe-area-inset-top) + 12px);left:50%;transform:translateX(-50%);background:var(--bg);color:var(--tx);padding:9px 18px;border-radius:20px;box-shadow:var(--up);opacity:0;transition:.3s;pointer-events:none;z-index:9}
 .link{border:0;background:none;color:var(--mu);font-size:13px;margin-top:12px;text-decoration:underline}
+.act{width:100%;border:0;background:var(--bg);color:#ffd95a;font-size:15px;padding:14px;border-radius:14px;margin-bottom:14px;box-shadow:var(--up)}
+.act:active{box-shadow:var(--in)}
 #setup{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px;z-index:10}
 #setup .pan{width:100%}
 #setup button{width:100%;border:0;background:var(--bg);color:#4ade80;font-size:17px;padding:14px;border-radius:14px;box-shadow:var(--up)}
@@ -100,7 +102,7 @@ const pad = n => String(n).padStart(2, '0');
 const ym = d => d.getFullYear() + '-' + pad(d.getMonth() + 1);
 const f = n => Math.round(n).toLocaleString('uk');
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-let D = [], C = [], Ck = '', sel = null, M = ym(new Date()), Y = new Date().getFullYear();
+let V = 0, D = [], C = [], Ck = '', sel = null, M = ym(new Date()), Y = new Date().getFullYear();
 
 function toast(t) { const e = document.getElementById('toast'); e.textContent = t; e.style.opacity = 1; setTimeout(() => e.style.opacity = 0, 1500); }
 const API = 'https://script.google.com/macros/s/AKfycbycQGfLNHfyuPHjPCB1rizwRrjP_palBItmgqPkEivE_f9mmwhM1SMGRWGr0RKL4g0Y/exec';   // посилання на розгортання Apps Script (…/exec)
@@ -115,7 +117,7 @@ function run(a, p = {}) {
         if (d.error == 'bad key') { KEY = ''; ls('key', null); setup.style.display = 'flex'; }
         toast('Помилка: ' + d.error); return;
       }
-      D = d.r;
+      D = d.r; V = d.v || 0;
       if (JSON.stringify(d.c) != Ck) { C = d.c; Ck = JSON.stringify(C); drawCats(); }
       draw(); drawYear();
     }).catch(() => toast(a == 'data' ? 'Немає звʼязку' : '⚠ Немає звʼязку — не збережено'));
@@ -173,6 +175,12 @@ function panels(s) {
   }
   return h + '</div>';
 }
+function moveRest(v) {
+  if (!confirm(`Записати ${f(v)} у «Заощадження → Залишок» за цей місяць?`)) return;
+  const [y, m] = M.split('-').map(Number);
+  run('add', { g: 'Заощадження', c: 'Залишок', sum: v, d: `${M}-${pad(new Date(y, m, 0).getDate())}` });
+  toast('✓ Залишок перенесено');
+}
 function mv(d) { const [y, m] = M.split('-').map(Number); M = ym(new Date(y, m - 1 + d)); draw(); }
 function sums(prefix) { const s = {}; D.filter(r => r[0].startsWith(prefix)).forEach(r => s[r[1]] = (s[r[1]] || 0) + r[3]); return s; }
 function draw() {
@@ -203,7 +211,10 @@ function draw() {
   const top = Object.entries(cat).sort((a, b) => b[1] - a[1])[0];
   if (top) t.push(`Найбільше: ${esc(top[0])} — ${f(top[1])}${sp ? ' (' + Math.round(top[1] / sp * 100) + '% витрат)' : ''}`);
 
-  sum.innerHTML = panels(s);
+  // перенесення залишку минулого місяця в заощадження (категорія «Залишок»)
+  const rest = I - sp;
+  sum.innerHTML = panels(s) + (V >= 2 && I && rest > 0 && M < ym(new Date())
+    ? `<button class="act" onclick="moveRest(${Math.round(rest * 100) / 100})">Перенести залишок ${f(rest)} у заощадження</button>` : '');
   tips.innerHTML = t.map(x => `<li>${x}</li>`).join('');
   log.innerHTML = R.slice().reverse().map(r => `<div><span>${r[0].slice(8, 10)}.${r[0].slice(5, 7)} ${esc(r[2])}${r[4] ? ' · ' + esc(r[4]) : ''}</span>
     <b style="color:${r[1] == INC ? '#4ade80' : 'var(--tx)'}">${r[1] == INC ? '+' : '−'}${f(r[3])}</b></div>`).join('') || '<div>Порожньо</div>';
