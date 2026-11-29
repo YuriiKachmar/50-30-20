@@ -43,6 +43,15 @@ h3{font-size:11px;color:var(--mu);font-weight:600;margin:20px 0 8px;text-transfo
 .tot span{flex:1;font-size:12px;color:var(--mu)}
 .tot b{display:block;font-size:19px;color:var(--tx);margin-top:4px}
 .tot small{display:block;font-size:11px;color:#ffd95a;margin-top:2px}
+.grp{border-radius:18px;padding:14px;margin-bottom:14px;background:var(--b,var(--bg));box-shadow:var(--up);transition:box-shadow .15s;-webkit-tap-highlight-color:transparent}
+.grp:active{box-shadow:var(--in)}
+.grp>.row:first-child{margin-top:0}
+.grp .chev{display:inline-block;margin-left:6px;color:var(--c);transition:transform .2s}
+.grp.open .chev{transform:rotate(90deg)}
+.cl{margin-top:12px;padding-top:4px;border-top:1px solid rgba(255,255,255,.07);display:none}
+.grp.open .cl{display:block}
+.cl div{display:flex;justify-content:space-between;font-size:13px;padding:6px 0;color:var(--mu)}
+.cl b{font-weight:500;color:var(--tx)}
 .row{display:flex;justify-content:space-between;font-size:14px;margin:12px 0 6px}
 .bar{display:flex;border-radius:10px;overflow:hidden;box-shadow:inset 2px 2px 4px rgba(0,0,0,.5),inset -2px -2px 4px rgba(255,255,255,.06)}
 .bar i{display:block;height:100%}
@@ -185,15 +194,29 @@ function bar(g, v, plan, rest) {
   if (rest) h += `<div class="leg"><i class="gold"></i>залишок ${f(rest)}</div>`;
   return h;
 }
-function panels(s) {
+const OPEN = {};   // які блоки розгорнуті
+function tog(g) { OPEN[g] = !OPEN[g]; document.querySelectorAll(`.grp[data-g="${g}"]`).forEach(e => e.classList.toggle('open', OPEN[g])); }
+// розбивка блоку за категоріями для періоду (місяць «2026-11» або рік «2026»)
+function catList(g, pre) {
+  const c = {};
+  D.filter(r => r[0].startsWith(pre)).forEach(r => {
+    if (r[1] == g) c[r[2]] = (c[r[2]] || 0) + r[3];
+    if (g == SAV && r[1] == WD) c[r[2] + ' · зняття'] = (c[r[2] + ' · зняття'] || 0) - r[3];
+  });
+  const e = Object.entries(c).sort((a, b) => b[1] - a[1]), t = e.reduce((a, x) => a + Math.max(x[1], 0), 0);
+  return e.length ? e.map(([k, v]) => `<div><span>${esc(k)}</span><span><b ${v < 0 ? 'style="color:#ffd95a"' : ''}>${v < 0 ? '−' : ''}${f(Math.abs(v))}</b>${v > 0 && t ? ` · ${Math.round(v / t * 100)}%` : ''}</span></div>`).join('')
+    : '<div>Записів немає</div>';
+}
+function panels(s, pre) {
   const I = s[INC] || 0, X = s[WD] || 0, av = I + X, sp = Object.keys(G).reduce((a, g) => a + (s[g] || 0), 0), red = 'style="color:#f87171"';
-  let h = `<div class="pan tot"><span>Дохід<b>${f(I)}</b>${X ? `<small>+${f(X)} з накопичень</small>` : ''}</span><span>Витрачено<b ${sp > av ? red : ''}>${f(sp)}</b></span><span>Залишок<b ${av - sp < 0 ? red : ''}>${f(av - sp)}</b></span></div><div class="pan">`;
+  let h = `<div class="pan tot"><span>Дохід<b>${f(I)}</b>${X ? `<small>+${f(X)} з накопичень</small>` : ''}</span><span>Витрачено<b ${sp > av ? red : ''}>${f(sp)}</b></span><span>Залишок<b ${av - sp < 0 ? red : ''}>${f(av - sp)}</b></span></div>`;
   for (const g in G) {
     const p = G[g][0], plan = I * p / 100, v = s[g] || 0, sav = g == SAV;
-    h += `<div class="row"><span>${L(g)}</span><span ${v > plan && !sav ? red : ''}>${f(v)} / ${f(plan)} · ${I ? Math.round(v / I * 100) : 0}% з ${p}%</span></div>
-      ${bar(g, v, plan, sav ? Math.max(av - sp, 0) : 0)}`;
+    h += `<div class="grp${OPEN[g] ? ' open' : ''}" data-g="${g}" style="--c:${G[g][1]};--b:${G[g][2]}" onclick="tog('${g}')">
+      <div class="row"><span>${L(g)}<span class="chev">›</span></span><span ${v > plan && !sav ? red : ''}>${f(v)} / ${f(plan)} · ${I ? Math.round(v / I * 100) : 0}% з ${p}%</span></div>
+      ${bar(g, v, plan, sav ? Math.max(av - sp, 0) : 0)}<div class="cl">${catList(g, pre)}</div></div>`;
   }
-  return h + '</div>';
+  return h;
 }
 function moveRest(v) {
   if (!confirm(`Записати ${f(v)} у «Накопичення → Подушка» за цей місяць?`)) return;
@@ -248,7 +271,7 @@ function draw() {
   // перенесення залишку минулого місяця в заощадження (категорія «Залишок»)
   const rest = I + (s[WD] || 0) - sp;
   acc.innerHTML = stash();
-  sum.innerHTML = panels(s) + (V >= 2 && I && rest > 0 && M < ym(new Date())
+  sum.innerHTML = panels(s, M) + (V >= 2 && I && rest > 0 && M < ym(new Date())
     ? `<button class="act" onclick="moveRest(${Math.round(rest * 100) / 100})">Перенести залишок ${f(rest)} у заощадження</button>` : '');
   tips.innerHTML = t.map(x => `<li>${x}</li>`).join('');
   log.innerHTML = R.slice().reverse().map(r => `<div><span>${r[0].slice(8, 10)}.${r[0].slice(5, 7)} ${esc(r[2])}${r[1] == WD ? ' · зняття' : ''}${r[4] ? ' · ' + esc(r[4]) : ''}</span>
@@ -270,7 +293,7 @@ function drawYear() {
   }
   if (!n) { ysum.innerHTML = '<div class="pan" style="color:var(--mu);font-size:14px">Немає даних</div>'; ytab.innerHTML = ytips.innerHTML = ''; return; }
   const I = T[INC] + T[WD], sp = Object.keys(G).reduce((a, g) => a + T[g], 0);
-  ysum.innerHTML = panels(T);
+  ysum.innerHTML = panels(T, String(Y));
   ytab.innerHTML = `<div class="pan"><table><thead><tr><th>Міс</th><th>Дохід</th>` +
     Object.keys(G).map(g => `<th style="color:${G[g][1]}">${G[g][0]}%</th>`).join('') + `<th>Зал.</th></tr></thead><tbody>${rows}</tbody>
     <tfoot><tr><td>Разом</td><td>${f(I)}</td>${Object.keys(G).map(g => `<td>${f(T[g])}</td>`).join('')}<td>${f(I - sp)}</td></tr>
